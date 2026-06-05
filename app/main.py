@@ -12,6 +12,11 @@ BASE_URL = os.getenv("OPENROUTER_BASE_URL", default="https://openrouter.ai/api/v
 def read_file(file_path):
     with open(file_path, "r") as f:
         return f.read()
+    
+def write_file(file_path, content):
+    with open(file_path, "w") as f:
+        f.write(content)
+    return f"Successfully wrote to {file_path}"
 
 
 def main():
@@ -52,6 +57,27 @@ def main():
                 },
             },
         }
+        {
+    "type": "function",
+    "function": {
+        "name": "Write",
+        "description": "Write content to a file",
+        "parameters": {
+            "type": "object",
+            "required": ["file_path", "content"],
+            "properties": {
+                "file_path": {
+                    "type": "string",
+                    "description": "The path of the file to write to"
+                },
+                "content": {
+                    "type": "string",
+                    "description": "The content to write to the file"
+                }
+            }
+        }
+    }
+}    
     ]
 
     while True:
@@ -76,18 +102,28 @@ def main():
 
         # Execute all tool calls
         for tool_call in message.tool_calls:
-            if tool_call.function.name == "Read":
-                tool_args = json.loads(tool_call.function.arguments)
+         tool_name = tool_call.function.name
+         tool_args = json.loads(tool_call.function.arguments)
 
-                result = read_file(tool_args["file_path"])
+        if tool_name == "Read":
+            result = read_file(tool_args["file_path"])
 
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": tool_call.id,
-                        "content": result,
-                    }
-                )
+        elif tool_name == "Write":
+         result = write_file(
+            tool_args["file_path"],
+            tool_args["content"]
+        )
+
+        else:
+         result = f"Unknown tool: {tool_name}"
+
+        messages.append(
+        {
+            "role": "tool",
+            "tool_call_id": tool_call.id,
+            "content": result,
+        }
+    )
 
 
 if __name__ == "__main__":
