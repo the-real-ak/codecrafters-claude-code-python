@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import subprocess
 
 from openai import OpenAI
 
@@ -12,6 +13,19 @@ def read_file(file_path):
     with open(file_path, "r") as f:
         return f.read()
 
+
+def run_bash(command):
+    result = subprocess.run(
+        command,
+        shell=True,
+        capture_output=True,
+        text=True
+    )
+
+    output = result.stdout
+    error = result.stderr
+
+    return output + error
 
 def write_file(file_path, content):
     with open(file_path, "w") as f:
@@ -78,6 +92,23 @@ def main():
                 },
             },
         },
+        {
+            "type": "function",
+            "function": {
+                "name": "Bash",
+                "description": "Execute a shell command",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                    "command": {
+                    "type": "string",
+                    "description": "The command to execute"
+                    }
+                },
+                "required": ["command"]
+            },
+        },
+    },
     ]
 
     while True:
@@ -102,25 +133,28 @@ def main():
             tool_name = tool_call.function.name
             tool_args = json.loads(tool_call.function.arguments)
 
-            if tool_name == "Read":
-                result = read_file(tool_args["file_path"])
+    if tool_name == "Read":
+        result = read_file(tool_args["file_path"])
 
-            elif tool_name == "Write":
-                result = write_file(
-                    tool_args["file_path"],
-                    tool_args["content"]
-                )
+    elif tool_name == "Write":
+        result = write_file(
+            tool_args["file_path"],
+            tool_args["content"]
+        )
 
-            else:
-                result = f"Unknown tool: {tool_name}"
+    elif tool_name == "Bash":
+        result = run_bash(tool_args["command"])
 
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": tool_call.id,
-                    "content": result,
-                }
-            )
+    else:
+        result = f"Unknown tool: {tool_name}"
+
+    messages.append(
+        {
+            "role": "tool",
+            "tool_call_id": tool_call.id,
+            "content": result,
+        }
+    )
 
 
 if __name__ == "__main__":
