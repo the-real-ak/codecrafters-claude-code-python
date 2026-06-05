@@ -1,18 +1,18 @@
 import argparse
 import json
 import os
-import sys
 
 from openai import OpenAI
 
 API_KEY = os.getenv("OPENROUTER_API_KEY")
-BASE_URL = os.getenv("OPENROUTER_BASE_URL", default="https://openrouter.ai/api/v1")
+BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 
 
 def read_file(file_path):
     with open(file_path, "r") as f:
         return f.read()
-    
+
+
 def write_file(file_path, content):
     with open(file_path, "w") as f:
         f.write(content)
@@ -20,9 +20,9 @@ def write_file(file_path, content):
 
 
 def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("-p", required=True)
-    args = p.parse_args()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-p", required=True)
+    args = parser.parse_args()
 
     if not API_KEY:
         raise RuntimeError("OPENROUTER_API_KEY is not set")
@@ -56,28 +56,28 @@ def main():
                     "required": ["file_path"],
                 },
             },
-        }
+        },
         {
-    "type": "function",
-    "function": {
-        "name": "Write",
-        "description": "Write content to a file",
-        "parameters": {
-            "type": "object",
-            "required": ["file_path", "content"],
-            "properties": {
-                "file_path": {
-                    "type": "string",
-                    "description": "The path of the file to write to"
+            "type": "function",
+            "function": {
+                "name": "Write",
+                "description": "Write content to a file",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "file_path": {
+                            "type": "string",
+                            "description": "The path of the file to write to",
+                        },
+                        "content": {
+                            "type": "string",
+                            "description": "The content to write to the file",
+                        },
+                    },
+                    "required": ["file_path", "content"],
                 },
-                "content": {
-                    "type": "string",
-                    "description": "The content to write to the file"
-                }
-            }
-        }
-    }
-}    
+            },
+        },
     ]
 
     while True:
@@ -88,42 +88,39 @@ def main():
         )
 
         if not chat.choices:
-            raise RuntimeError("no choices in response")
+            raise RuntimeError("No choices in response")
 
         message = chat.choices[0].message
 
-        # Add assistant response to conversation history
         messages.append(message)
 
-        # No tool calls => final answer
         if not message.tool_calls:
             print(message.content)
             break
 
-        # Execute all tool calls
         for tool_call in message.tool_calls:
-          tool_name = tool_call.function.name
-          tool_args = json.loads(tool_call.function.arguments)
+            tool_name = tool_call.function.name
+            tool_args = json.loads(tool_call.function.arguments)
 
-    if tool_name == "Read":
-        result = read_file(tool_args["file_path"])
+            if tool_name == "Read":
+                result = read_file(tool_args["file_path"])
 
-    elif tool_name == "Write":
-        result = write_file(
-            tool_args["file_path"],
-            tool_args["content"]
-        )
+            elif tool_name == "Write":
+                result = write_file(
+                    tool_args["file_path"],
+                    tool_args["content"]
+                )
 
-    else:
-        result = f"Unknown tool: {tool_name}"
+            else:
+                result = f"Unknown tool: {tool_name}"
 
-    messages.append(
-        {
-            "role": "tool",
-            "tool_call_id": tool_call.id,
-            "content": result,
-        }
-    )
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": result,
+                }
+            )
 
 
 if __name__ == "__main__":
