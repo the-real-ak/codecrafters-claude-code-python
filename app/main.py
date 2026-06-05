@@ -102,22 +102,22 @@ def main():
 
         # Execute all tool calls
         for tool_call in message.tool_calls:
-         tool_name = tool_call.function.name
-         tool_args = json.loads(tool_call.function.arguments)
+          tool_name = tool_call.function.name
+          tool_args = json.loads(tool_call.function.arguments)
 
-        if tool_name == "Read":
-            result = read_file(tool_args["file_path"])
+    if tool_name == "Read":
+        result = read_file(tool_args["file_path"])
 
-        elif tool_name == "Write":
-         result = write_file(
+    elif tool_name == "Write":
+        result = write_file(
             tool_args["file_path"],
             tool_args["content"]
         )
 
-        else:
-         result = f"Unknown tool: {tool_name}"
+    else:
+        result = f"Unknown tool: {tool_name}"
 
-        messages.append(
+    messages.append(
         {
             "role": "tool",
             "tool_call_id": tool_call.id,
