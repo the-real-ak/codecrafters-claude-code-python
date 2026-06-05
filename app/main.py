@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import sys
 
@@ -20,7 +21,12 @@ def main():
 
     chat = client.chat.completions.create(
         model="anthropic/claude-haiku-4.5",
-        messages=[{"role": "user", "content": args.p}],
+        messages=[
+            {
+                "role": "user",
+                "content": args.p,
+            }
+        ],
         tools=[
             {
                 "type": "function",
@@ -42,27 +48,24 @@ def main():
         ],
     )
 
-
     if not chat.choices or len(chat.choices) == 0:
         raise RuntimeError("no choices in response")
 
-    # You can use print statements as follows for debugging, they'll be visible when running tests.
     print("Logs from your program will appear here!", file=sys.stderr)
 
-    # TODO: Uncomment the following line to pass the first stage
-    if not chat.choices[0].message.tool_calls:
-        print(chat.choices[0].message.content)
+    message = chat.choices[0].message
 
+    if message.tool_calls:
+        tool_call = message.tool_calls[0]
+
+        if tool_call.function.name == "Read":
+            tool_args = json.loads(tool_call.function.arguments)
+
+            with open(tool_args["file_path"], "r") as f:
+                print(f.read(), end="")
     else:
-        tool_call = chat.choices[0].message.tool_calls[0]
-        func_name = tool_call.function.name
-        func_args = tool_call.function.arguments
-
-        if func_name == "read_file":
-            print(read_file(**json.loads(func_args)))
-
+        print(message.content)
 
 
 if __name__ == "__main__":
     main()
-
